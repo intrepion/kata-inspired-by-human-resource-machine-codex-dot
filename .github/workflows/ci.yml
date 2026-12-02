@@ -16,6 +16,12 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - name: Report authored coverage
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          npm ci --prefix .github/coverage
+          npm --prefix .github/coverage run coverage
       - uses: actions/upload-artifact@v4.6.2
         if: failure()
         with:
