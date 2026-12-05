@@ -59,5 +59,20 @@ test('real dispatch editor certifies a route, unlocks next desk and retains prog
  assert.equal(by('level','1').disabled,false);click('#next');assert.match(root.innerHTML,/Carbon copies/);
  add('INBOX');add('COPYTO');const arg=by('arg','L2');arg.value='2';arg.emit('change');assert.equal(persist().programs.echo[1].arg,2);
  by('remove','L2').emit('click');assert.equal(persist().programs.echo.length,1);
+ // An invalid edit must stop execution, but repairing the label resumes normally.
+ add('JUMP');const jumpArg=by('arg','L2');jumpArg.value='';jumpArg.emit('change');
+ click('#run');assert.equal(running.size,1);
+ [...running.values()][0].fn();
+ assert.equal(running.size,0);assert.match(root.innerHTML,/existing jump label/);
+ const targetInput=by('arg','L2');targetInput.value='L1';targetInput.emit('change');
+ click('#step');assert.match(root.innerHTML,/Courier carrying/);
+ const op=by('op','L2');op.value='COPYTO';op.emit('change');
+ assert.deepEqual(persist().programs.echo[1],{id:'L2',op:'COPYTO',arg:0});
+ click('#manual');key(' ','Space');assert.equal(running.size,0);click('#close-guide');
+ const ignored=new El();ignored.tag='input';
+ doc.emit('keydown',{code:'Space',key:' ',target:ignored});assert.equal(running.size,0);
+ click('#clear');add('OUTBOX');click('#step');assert.match(root.innerHTML,/empty hands/);
+ click('#run');assert.equal(running.size,1);click('#run');assert.equal(running.size,0);
+ click('#clear');add('INBOX');
  blocked=true;click('#clear');assert.match(root.innerHTML,/Storage unavailable/);assert.equal(persist().programs.echo.length,1);
 });
