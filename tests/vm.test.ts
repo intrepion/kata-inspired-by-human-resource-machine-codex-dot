@@ -152,3 +152,55 @@ test("save loading rejects malformed data and preserves valid routes", () => {
     {},
   );
 });
+
+test("route validation reports the size cap and duplicate labels before certification", () => {
+  const tooLong = Array.from({ length: 129 }, (_, i) => ({
+    ...route("INBOX")[0]!,
+    id: "L" + (i + 1),
+  }));
+  assert.equal(validateProgram(tooLong.slice(0, 128), OPS, 0), null);
+  assert.match(validateProgram(tooLong, OPS, 0)!, /128 instructions/);
+  const repeated = [tooLong[0]!, tooLong[0]!];
+  assert.deepEqual(certify(repeated, puzzles[0]!), {
+    ok: false,
+    message: "Route labels must be unique L-number labels.",
+    worstSteps: 0,
+    caseIndex: 0,
+  });
+});
+
+test("single-step reports malformed instructions and does not advance terminal machines", () => {
+  const batch = { input: [5], output: [] };
+  const start = createMachine([null]);
+  const unknown = [
+    { ...route("INBOX")[0]!, op: "UNRECOGNIZED" as (typeof OPS)[number] },
+  ];
+  for (const [program, message] of [
+    [route("COPYFROM 2"), /invalid floor tile/],
+    [route("JUMP L9"), /missing jump target/],
+    [unknown, /Unknown instruction/],
+  ] as const) {
+    const failed = step(start, program, batch);
+    assert.equal(failed.status, "error");
+    assert.match(failed.message, message);
+    assert.deepEqual(step(failed, route("INBOX"), batch), failed);
+  }
+  const done = step(start, [], batch);
+  assert.equal(done.status, "halted");
+  assert.deepEqual(step(done, route("INBOX"), batch), done);
+  assert.deepEqual(start, createMachine([null]));
+});
+
+test("a null saved row discards only its own route", () => {
+  const keep = route("INBOX;OUTBOX");
+  assert.deepEqual(
+    readSave(
+      JSON.stringify({
+        programs: { relay: keep, broken: [null] },
+        selected: "relay",
+      }),
+      ["relay", "broken"],
+    ),
+    { programs: { relay: keep }, selected: "relay", completed: [] },
+  );
+});
